@@ -4,3 +4,7 @@ class ServiceError(Exception):
 
 class InvalidPageToken(ServiceError):
     """A saved listing can no longer be continued."""
+
+
+class ExpiredHistory(ServiceError):
+    """Gmail no longer has changes back to the saved cursor."""

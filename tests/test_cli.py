@@ -4,8 +4,12 @@ import subprocess
 import sys
 import unittest
 from contextlib import closing
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from trackable.__main__ import main
 
 
 class CommandTests(unittest.TestCase):
@@ -46,6 +50,29 @@ class CommandTests(unittest.TestCase):
                 "FROM scan_runs ORDER BY scan_id"
             ).fetchall()
             self.assertEqual(scans, [("completed", 4, 2, 1, 1), ("completed", 4, 0, 3, 1)])
+
+    def test_status_and_confirmed_deletion_require_no_live_credentials(self):
+        self.run_command("import-demo")
+        # Stay in-process so the vault mock covers every credential lookup.
+        with patch("trackable.auth.vault") as vault, patch.object(sys, "stderr", StringIO()):
+            args = ["trackable", "delete-data", "--db", str(self.path)]
+            with patch.object(sys, "argv", args), self.assertRaises(SystemExit):
+                main()
+            vault.return_value = "still-connected"
+            with patch.object(sys, "argv", args + ["--yes"]), self.assertRaises(SystemExit):
+                main()
+            with patch.object(sys, "argv", ["trackable", "status", "--db", str(self.path)]), \
+                    patch.object(sys, "stdout", StringIO()) as output:
+                main()
+            self.assertIn("Messages: 2", output.getvalue())
+            self.assertIn("Last sync:", output.getvalue())
+            vault.return_value = None
+            with patch.object(sys, "argv", args + ["--yes"]):
+                main()
+        if self.path.exists():
+            with closing(sqlite3.connect(self.path)) as db:
+                for table in ("mailboxes", "scan_runs", "email_messages"):
+                    self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
 
     def test_demo_refuses_another_mailbox_without_exposing_it(self):
         with closing(sqlite3.connect(self.path)) as db:

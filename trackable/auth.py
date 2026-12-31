@@ -10,7 +10,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from trackable.database.repository import ensure_mailbox
 from trackable.errors import ServiceError
 from trackable.gmail import Gmail
-from trackable.pipelines.scan import run_scan
+from trackable.pipelines.scan import run_scan, run_sync
 
 SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
@@ -95,4 +95,7 @@ def execute(conn, args):
                               client_id=config["client_id"], client_secret=config["client_secret"],
                               scopes=[SCOPE])
     with AuthorizedSession(credentials) as session:
+        if args.command == "sync":
+            client = Gmail(session, allow_listing=args.full_recovery)
+            return run_sync(conn, client, args.batch_size, args.restart)
         return run_scan(conn, Gmail(session), args.limit, args.batch_size, args.restart)

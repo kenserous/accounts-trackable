@@ -41,12 +41,14 @@ To choose a database, add `--db` after either command, for example `python -m tr
 
 ## Connect Gmail on Windows
 
-The live mailbox test is still pending. Run the offline demo first. Only connect a mailbox you control.
+Run the offline demo first. Only connect a mailbox you control.
+
+Live checks for [v0.1](CHANGELOG.md) covered an initial Gmail scan and two successful syncs with no new messages. Both syncs used an in-memory copy of the database. Tests for newly added messages and recovery used simulated Gmail responses.
 
 1. From the project folder, run `python -m pip install -r requirements.txt` in your Python environment.
 2. Follow [Google’s Gmail setup guide](https://developers.google.com/workspace/gmail/api/quickstart/python) to enable the Gmail API in a Google Cloud project. Configure the consent screen. For a personal Gmail account, choose **External**, keep the app in **Testing** and add your Gmail address under **Audience → Test users**.
 3. Under **Data Access**, configure the [Gmail metadata scope](https://developers.google.com/workspace/gmail/api/auth/scopes) `https://www.googleapis.com/auth/gmail.metadata`. The importer requests only this scope.
-4. Create a **Desktop app** OAuth client. Download its JSON file and save it outside the repository at `%LOCALAPPDATA%\Accounts Trackable\client_secret.json`. Running `python -m trackable init` creates the folder. Alternatively, supply `--client` with the file path on both `connect` and `scan`.
+4. Create a **Desktop app** OAuth client. Download its JSON file and save it outside the repository at `%LOCALAPPDATA%\Accounts Trackable\client_secret.json`. Running `python -m trackable init` creates the folder. Alternatively, supply `--client` with the file path on `connect`, `scan` and `sync`.
 5. Run `python -m trackable connect`. Complete sign-in in the browser within three minutes, then check PowerShell for confirmation. The app uses a temporary callback on `127.0.0.1`. Each database accepts one mailbox.
 
 ### Run a small scan
@@ -55,16 +57,46 @@ The live mailbox test is still pending. Run the offline demo first. Only connect
 python -m trackable scan --limit 10 --batch-size 5
 ```
 
-The default limit is 500 messages. Each page holds up to 100 messages by default, configurable from 1 to 500. The limit counts all listed IDs, including duplicates, messages that disappeared before retrieval and invalid records. Repeating a completed scan starts a fresh listing and skips previously imported IDs. A completed scan covers only the requested batch. Incremental synchronisation is still pending.
+The default limit is 500 messages. Each page holds up to 100 messages by default, configurable from 1 to 500. The limit counts all listed IDs, including duplicates, messages that disappeared before retrieval and invalid records. Repeating a completed scan starts a fresh listing and skips previously imported IDs. A completed scan covers only the requested batch.
 
 Press Ctrl+C to interrupt a scan. Rerun the same command to resume from the last committed page. The limit includes messages already processed in that run. If access expires, reconnect the same mailbox first. If Gmail rejects a saved page token, the importer tries listing from the beginning once. To cancel an unfinished scan and list again yourself, add `--restart`. Previously saved rows remain in place.
+
+### Import new messages and check progress
+
+After completing a scan, run these commands whenever you want to check for new messages and inspect local totals.
+
+```powershell
+python -m trackable sync --batch-size 100
+python -m trackable status
+```
+
+The first sync starts from the Gmail history ID captured at the start of the earliest completed scan. Later runs use the last successful sync checkpoint. Sync imports newly added messages and skips duplicates. Older messages outside your original scan remain outside this coverage. The batch size controls paging, not the total number of changes. Rerun an interrupted sync to resume, or use `sync --restart` to start again from the saved baseline. The `status` command reads local aggregates without contacting Gmail.
+
+If Gmail has expired the saved history ID, decide whether you want to import metadata across the **whole mailbox**. Recovery can take much longer and store substantially more data than the initial bounded scan. To proceed, run `python -m trackable sync --full-recovery`, then run `python -m trackable sync` again to catch up on messages added during recovery.
 
 ### Storage and disconnection
 
 The local SQLite file is unencrypted. It stores your mailbox address, Gmail message IDs, timestamps, sender domains when available and scan progress. The importer discards full sender headers and never requests subjects, message bodies or attachments. Keep the database and OAuth JSON private.
 
-The refresh token is stored in Windows Credential Manager and tied to the database path. If you use a custom database, pass the same `--db` path to `connect`, `scan` and `disconnect`. Run `python -m trackable disconnect` before moving the file. This removes the local credential and leaves imported rows and Google consent intact. You can separately remove access in your Google Account.
+The refresh token is stored in Windows Credential Manager and tied to the database path. If you use a custom database, pass the same `--db` path to every command targeting that database. Run `python -m trackable disconnect` before moving the file. This removes the local credential and leaves imported rows and Google consent intact. You can separately remove access in your Google Account.
+
+### Clear local records
+
+To remove the credential and then clear the mailbox, imported messages and scan history, run the following commands in order. Check the selected database first. Deletion cannot be undone from the app.
+
+```powershell
+python -m trackable disconnect
+python -m trackable delete-data --yes
+```
+
+The second command clears SQLite rows only. It leaves the database file, OAuth client JSON, browser directory and Gmail messages in place. It does not securely erase disk contents or backups.
 
 ## Run the tests
 
-From the project folder, run `python -m unittest discover -s tests` for the importer and `node --test` with Node.js 24 for the browser directory.
+Use Python 3.12 and Node.js 24. From the project folder, install the Python dependencies and run both suites. Automated tests use simulated Gmail responses and require no live mailbox.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+node --test
+```

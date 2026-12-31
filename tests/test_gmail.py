@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from google.auth.exceptions import RefreshError
 from requests import Timeout
 
-from trackable.errors import InvalidPageToken, ServiceError
+from trackable.errors import ExpiredHistory, InvalidPageToken, ServiceError
 from trackable.gmail import Gmail
 
 
@@ -49,6 +49,28 @@ class GmailTests(unittest.TestCase):
         ]
         self.assertEqual(self.gmail.list_page(None, 10), ([], None))
         self.assertEqual(self.sleep.call_count, 3)
+
+    def test_history_requests_only_new_ids_and_deduplicates_each_page(self):
+        self.session.get.return_value = response(200, {
+            "history": [
+                {"messagesAdded": [{"message": {"id": "a"}}]},
+                {"messagesAdded": [{"message": {"id": "a"}}, {"message": {"id": "b"}}]},
+            ],
+            "historyId": "900", "nextPageToken": "next",
+        })
+        self.assertEqual(self.gmail.history_page("101", "page", 5), (["a", "b"], "next", "900"))
+        self.assertEqual(self.session.get.call_args.kwargs["params"], {
+            "historyTypes": "messageAdded", "startHistoryId": "101", "pageToken": "page",
+            "maxResults": 5, "fields": "history(messagesAdded(message(id))),nextPageToken,historyId",
+        })
+
+    def test_history_requires_cursor_and_distinguishes_empty_from_expired(self):
+        self.session.get.side_effect = [response(200, {"historyId": "200"}), response(200, {}), response(404)]
+        self.assertEqual(self.gmail.history_page("101", None, 5), ([], None, "200"))
+        with self.assertRaises(ServiceError):
+            self.gmail.history_page("101", None, 5)
+        with self.assertRaises(ExpiredHistory):
+            self.gmail.history_page("101", None, 5)
 
     def test_outage_exhausts_retries_without_leaking_exception(self):
         self.session.get.side_effect = Timeout("private details")
