@@ -1,0 +1,13 @@
+[
+  {
+    "id": "demo-001",
+    "internalDate": "1767225600000",
+    "payload": {"headers": [
+      {"name": "From", "value": "Example <alerts@Accounts.Example.com>"},
+      {"name": "Subject", "value": "Synthetic subject, discard me"}
+    ]}
+  },
+  {"id": "demo-002", "internalDate": "1767225660000", "payload": {"headers": []}},
+  {"id": "demo-001", "internalDate": "1767225600000"},
+  {"id": "demo-003", "internalDate": "malformed"}
+]

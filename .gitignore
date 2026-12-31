@@ -10,6 +10,7 @@
 *.userosscache
 *.sln.docstates
 *.env
+*.venv
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -344,6 +345,16 @@ paket-files/
 **/.cr/personal
 
 # Python Tools for Visual Studio (PTVS)
+.pytest_cache/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+client_secret*.json
+credentials.json
+token.json
 **/__pycache__/
 *.pyc
 
