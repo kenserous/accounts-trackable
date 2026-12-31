@@ -25,7 +25,6 @@ With Python 3.12, open PowerShell in the project folder. The offline commands us
 ```powershell
 python -m trackable init
 python -m trackable import-demo
-python -m trackable import-demo
 ```
 
 Both databases live under `%LOCALAPPDATA%\Accounts Trackable\` by default. The `init` command prepares `accounts.db`. The demo creates its own `demo.db` and reads [four synthetic messages](trackable/pipelines/demo.json). Neither command changes your browser entries.
