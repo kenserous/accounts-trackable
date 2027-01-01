@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Website accounts · Accounts Trackable</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src='accounts.js' defer></script>
+  <script src='app.js' defer></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" class="symbols">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="stack" viewBox="0 0 24 24"><path d="M12 2 1 8l11 6 11-6zM2 12l10 5.5L22 12M2 16l10 5.5L22 16"/></symbol>
+  </svg>
+  <header><div class="wrap">
+    <strong><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#6844eb" stroke="none"/><path d="m8 17 6 6 13-13M18 26l9-9" stroke="white" stroke-width="3.4"/></svg>Accounts Trackable</strong>
+    <span class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>Local storage</span>
+  </div></header>
+  <main class="wrap">
+    <div class="heading">
+      <div><h1>Website accounts</h1><p>Keep track of which email you use for each website.</p></div>
+      <button data-add><svg aria-hidden="true"><use href="#plus"/></svg>Add website</button>
+    </div>
+    <p id='notice' role='alert' hidden></p>
+    <dl>
+      <div><dt><svg aria-hidden="true"><use href="#stack"/></svg>Total accounts</dt><dd id="total">0</dd></div>
+      <div><dt><svg aria-hidden="true"><use href="#globe"/></svg>Unique websites</dt><dd id="sites">0</dd></div>
+      <div><dt><svg aria-hidden="true"><use href="#mail"/></svg>Email addresses</dt><dd id="emails">0</dd></div>
+    </dl>
+    <section aria-label="Account list">
+      <div class="toolbar">
+        <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="Search websites or emails" placeholder="Search websites or emails…"></label>
+        <label><svg aria-hidden="true"><use href="#mail"/></svg><select id="filter" aria-label="Filter by email address"><option value="">All email addresses</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
+      </div>
+      <div id="table" hidden>
+        <table><thead><tr><th>Website</th><th>Email address</th><th>Added</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+      <div id="empty">
+        <svg viewBox="0 0 180 108" aria-hidden="true">
+          <ellipse cx="90" cy="56" rx="65" ry="48" fill="#f4f1ff" stroke="none"/>
+          <g stroke="#ac98ff"><path d="M17 29h10m-5-5v10m128 48h8m-4-4v8M139 14h6m-3-3v6"/><circle cx="36" cy="78" r="2"/></g>
+          <g transform="rotate(-8 85 52)" stroke="#8064df" fill="white"><rect x="46" y="17" width="78" height="65" rx="7"/><path d="M46 32h78M54 25h1m5 0h1m5 0h1"/><use href="#globe" x="68" y="40" width="34" height="34"/></g>
+          <g transform="rotate(10 119 72)" stroke="#6541dd"><rect x="93" y="54" width="52" height="38" rx="6" fill="#7654ee"/><path d="m97 59 22 17 22-17" stroke="white"/></g>
+        </svg>
+        <h2>No websites yet</h2>
+        <p>Add your first website and the email you used to sign up.</p>
+        <button data-add class="soft"><svg aria-hidden="true"><use href="#plus"/></svg>Add website</button>
+      </div>
+      <div id="noresults" hidden role="status"><h2>No matching accounts</h2><p>Try another search or email address.</p></div>
+    </section>
+  </main>
+  <dialog id="dialog" aria-labelledby="title">
+    <form id="form">
+      <h2 id="title">Add website</h2>
+      <label>Website<input id="website" required autofocus inputmode="url" placeholder="example.com" autocapitalize="none" spellcheck="false"></label>
+      <label>Email address<input type="email" id="email" required placeholder="you@example.com"></label>
+      <p id="error" role="alert"></p>
+      <footer><button type="button" id="cancel">Cancel</button><button type="submit">Save account</button></footer>
+    </form>
+  </dialog>
+</body>
+</html>
+
