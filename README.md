@@ -48,7 +48,9 @@ Live checks for [v0.1](CHANGELOG.md) covered an initial Gmail scan and two succe
 2. Follow [Google’s Gmail setup guide](https://developers.google.com/workspace/gmail/api/quickstart/python) to enable the Gmail API in a Google Cloud project. Configure the consent screen. For a personal Gmail account, choose **External**, keep the app in **Testing** and add your Gmail address under **Audience → Test users**.
 3. Under **Data Access**, configure the [Gmail metadata scope](https://developers.google.com/workspace/gmail/api/auth/scopes) `https://www.googleapis.com/auth/gmail.metadata`. The importer requests only this scope.
 4. Create a **Desktop app** OAuth client. Download its JSON file and save it outside the repository at `%LOCALAPPDATA%\Accounts Trackable\client_secret.json`. Running `python -m trackable init` creates the folder. Alternatively, supply `--client` with the file path on `connect`, `scan` and `sync`.
-5. Run `python -m trackable connect`. Complete sign-in in the browser within three minutes, then check PowerShell for confirmation. The app uses a temporary callback on `127.0.0.1`. Each database accepts one mailbox.
+5. Run `python -m trackable connect`. Complete sign-in in the browser within 60 seconds, then check PowerShell for confirmation. The app uses a temporary callback on `127.0.0.1`. Each database accepts one mailbox.
+
+Closing the browser tab leaves the command waiting because the browser doesn’t notify the app. Press Ctrl+C in PowerShell to cancel immediately.
 
 ### Run a small scan
 

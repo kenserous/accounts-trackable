@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from trackable.database.connection import connect, initialize
-from trackable.errors import ServiceError
+from trackable.errors import ServiceError, SignInCancelled
 from trackable.pipelines.ingestion import import_demo
 
 
@@ -104,8 +104,15 @@ def main():
         print(f"Accounts Trackable database ready: {args.db}")
     except ImportError:
         parser.exit(1, "Install Gmail dependencies with python -m pip install -r requirements.txt\n")
+    except SignInCancelled as exc:
+        parser.exit(130, f"{exc}\n")
     except KeyboardInterrupt:
-        parser.exit(130, "Interrupted. Rerun an unfinished scan to resume from its last checkpoint.\n")
+        # Only imports have a checkpoint. A cancelled sign-in starts fresh.
+        if args.command == "connect":
+            parser.exit(130, "Gmail sign-in cancelled. You can close the browser tab.\n")
+        if args.command in ("scan", "sync"):
+            parser.exit(130, "Interrupted. Rerun the command to resume from the last checkpoint.\n")
+        parser.exit(130, "Interrupted.\n")
     except (sqlite3.Error, OSError, ValueError, ServiceError) as exc:
         parser.exit(1, f"Accounts Trackable: {exc}\n")
 

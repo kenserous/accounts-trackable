@@ -1,15 +1,18 @@
 import json
+import sys
 import unittest
 from argparse import Namespace
 from contextlib import closing
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
 from trackable import auth
+from trackable.__main__ import main
 from trackable.database.connection import connect, initialize
-from trackable.errors import ServiceError
+from trackable.errors import ServiceError, SignInCancelled
 
 
 class AuthTests(unittest.TestCase):
@@ -44,15 +47,60 @@ class AuthTests(unittest.TestCase):
 
         config = auth.desktop_config(self.args.client)
         self.assertEqual(config["token_uri"], auth.TOKEN_URI)
-        with patch.object(auth.InstalledAppFlow, "run_local_server", simulate):
+        with patch.object(auth, "run_local_server", simulate):
             auth.execute(self.db, self.args)
         self.vault.assert_called_with("save", auth.credential_key(self.args.db), "synthetic-refresh")
         self.assertNotIn("synthetic-refresh", " ".join(self.db.iterdump()))
+
+    def test_cancelled_connect_leaves_credentials_and_mailbox_untouched(self):
+        args = ["trackable", "connect", "--db", str(self.args.db), "--client", str(self.args.client)]
+        for reason in ("access_denied", "interrupt", "browser_unavailable"):
+            with self.subTest(reason=reason):
+                self.vault.reset_mock()
+                output = StringIO()
+                with (
+                    patch.object(auth, "_CallbackServer") as listener,
+                    patch.object(auth.webbrowser, "open", return_value=reason != "browser_unavailable"),
+                    patch.object(auth.InstalledAppFlow, "fetch_token") as exchange,
+                    patch.object(sys, "argv", args),
+                    patch.object(sys, "stdout", output),
+                    patch.object(sys, "stderr", output),
+                    self.assertRaises(SystemExit) as result,
+                ):
+                    server = listener.return_value.__enter__.return_value
+                    server.server_port = 12345
+                    server.query = "error=access_denied" if reason == "access_denied" else None
+                    server.handle_request.side_effect = KeyboardInterrupt()
+                    main()
+                self.assertEqual(result.exception.code, 130)
+                exchange.assert_not_called()
+                listener.return_value.__exit__.assert_called_once()
+                self.assertNotRegex(output.getvalue().lower(), "traceback|resume|scan|checkpoint")
+                self.vault.assert_called_once_with("read", auth.credential_key(self.args.db))
+                self.session.assert_not_called()
+                self.assertFalse(self.db.execute("SELECT 1 FROM mailboxes").fetchone())
 
     def test_vault_failure_rolls_back_binding(self):
         self.vault.side_effect = [None, ServiceError("unavailable")]
         with patch.object(auth, "authorise"), self.assertRaises(ServiceError):
             auth.execute(self.db, self.args)
+        self.assertFalse(self.db.execute("SELECT 1 FROM mailboxes").fetchone())
+
+    def test_browser_timeout_cancels_before_credentials_are_saved(self):
+        # Move past the deadline without opening a browser or listening on a port.
+        with (
+            patch.object(auth, "_CallbackServer") as listener,
+            patch.object(auth.webbrowser, "open", return_value=True),
+            patch.object(auth.time, "monotonic", side_effect=[0, 61]),
+        ):
+            server = listener.return_value.__enter__.return_value
+            server.server_port = 12345
+            server.query = None
+            with self.assertRaises(SignInCancelled):
+                auth.execute(self.db, self.args)
+            server.handle_request.assert_not_called()
+        self.vault.assert_called_once_with("read", auth.credential_key(self.args.db))
+        self.session.assert_not_called()
         self.assertFalse(self.db.execute("SELECT 1 FROM mailboxes").fetchone())
 
     def test_reconnect_cannot_replace_another_mailbox(self):
