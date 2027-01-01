@@ -95,8 +95,7 @@ def run_local_server(flow, *, host, port, timeout_seconds):
     with _CallbackServer((host, port), _CallbackHandler) as server:
         flow.redirect_uri = f"http://{host}:{server.server_port}/"
         url, server.state = flow.authorization_url(prompt="consent")
-        print(f"Complete Gmail sign-in in your browser within {timeout_seconds} seconds. "
-              "If you close the tab or get stuck, press Ctrl+C here to cancel.", flush=True)
+        print(f"Press Ctrl+C in the terminal to cancel. Automatically cancels after {timeout_seconds} seconds.", flush=True)
         if not webbrowser.open(url, new=1):
             raise SignInCancelled("Could not open the browser. Check your default browser and retry.")
         deadline = time.monotonic() + timeout_seconds
